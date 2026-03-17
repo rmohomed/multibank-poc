@@ -1,50 +1,158 @@
-# Welcome to your Expo app 👋
+# MultiBank Mobile POC
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo (Managed + CNG) proof-of-concept for a multi-tenant, white-label banking-style app.
 
-## Get started
+This POC validates:
+- Multi-tenant architecture with per-tenant runtime config
+- White-label branding (app name/theme/logo)
+- Per-tenant SSL pin configuration
+- Separate tenant build wiring from one codebase
 
-1. Install dependencies
+## Implemented Scope
 
-   ```bash
-   npm install
-   ```
+- Tenants:
+  - `tenantA` -> Bank A Mobile
+  - `tenantB` -> Credit Union B
+- App routes:
+  - `app/(public)/login.tsx`
+  - `app/(private)/dashboard/index.tsx`
+  - `app/(private)/accounts/index.tsx`
+  - `app/(private)/transactions/[accountId].tsx`
+  - `app/(private)/settings/index.tsx`
+- Shared layers:
+  - `src/theme/` for tenant-aware theming
+  - `src/features/` for auth/accounts/transactions/settings
+  - `src/api/` for API client + endpoint wrappers + SSL pin test helpers
+  - `tenants/` for tenant branding/config/pins registry
+  - `config/` for composed Expo config and env resolution
 
-2. Start the app
+## Project Structure
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+app/
+  (public)/
+  (private)/
+  _layout.tsx
+assets/
+config/
+scripts/
+src/
+tenants/
+app.config.ts
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Prerequisites
 
-## Learn more
+- Node 18+
+- npm or yarn
+- Expo CLI (via `npx expo ...`)
 
-To learn more about developing your project with Expo, look at the following resources:
+## Install
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npm install
+```
 
-## Join the community
+## Run Per Tenant
 
-Join our community of developers creating universal apps.
+Start tenant A:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm run dev:tenantA
+```
+
+Start tenant B:
+
+```bash
+npm run dev:tenantB
+```
+
+## Build / Export Per Tenant
+
+iOS export:
+
+```bash
+npm run build:tenantA:ios
+npm run build:tenantB:ios
+```
+
+Android export:
+
+```bash
+npm run build:tenantA:android
+npm run build:tenantB:android
+```
+
+## Prebuild Per Tenant
+
+iOS prebuild:
+
+```bash
+npm run prebuild:tenantA:ios
+npm run prebuild:tenantB:ios
+```
+
+Android prebuild:
+
+```bash
+npm run prebuild:tenantA:android
+npm run prebuild:tenantB:android
+```
+
+## Clean Android Build (Tenant A)
+
+This command runs a full clean tenant flow:
+- sets `EXPO_APP_ENV=tenantA`
+- runs `expo prebuild --clean --platform android`
+- runs `expo run:android --no-build-cache`
+
+```bash
+npm run build:clean:tenantA
+```
+
+## Environment Files
+
+- `.env.base` shared defaults
+- `.env.tenantA` tenant A overrides
+- `.env.tenantB` tenant B overrides
+
+> **Special note (POC only):** these `.env*` files are intentionally committed to the repository to demonstrate and test tenant override behavior end-to-end.
+>
+> Override order is:
+> 1. `.env.base` (default values)
+> 2. `.env.<tenant>` (tenant-specific overrides, e.g. `.env.tenantA`)
+>
+> Effective config is merged as `base -> tenant`, where tenant values win on key conflicts.
+
+Current key used in this POC:
+- `API_BASE_URL`
+
+`app.config.ts` resolves tenant from `EXPO_APP_ENV` and injects tenant-specific `extra` values (tenant key, API URL, and SSL pins).
+
+## SSL Pinning in This POC
+
+- Pins are defined per tenant:
+  - `tenants/tenantA/sslPins.ts`
+  - `tenants/tenantB/sslPins.ts`
+- Root layout initializes pinning on startup from active tenant config.
+- Settings screen includes:
+  - Positive test (`Test secure call`)
+  - Negative test (`Test invalid certificate`)
+- Pin schema sanity check:
+
+```bash
+npm run verify:ssl-pins
+```
+
+## Validation Checklist
+
+- Branding/theme differ between tenants
+- Active API URL reflects selected tenant
+- SSL positive test succeeds
+- SSL negative test reports expected rejection
+- Tenant configs carry distinct bundle/package identifiers in Expo config outputs
+
+## Notes
+
+- This is a mock-data POC (no real banking backend integration).
+- SSL pinning behavior is represented and wired through config/init/test flows suitable for POC validation.
